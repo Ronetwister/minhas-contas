@@ -116,6 +116,9 @@ html.trancado body>*:not(#tranca){display:none!important}
 .totais small{display:block;font-size:17px;font-weight:600;color:var(--mut)}
 .totais b{display:block;font-size:clamp(17px,5.4vw,24px);font-family:"Space Grotesk",sans-serif;white-space:nowrap}
 .totais .tp b{color:var(--red)}.totais .tr b{color:var(--green)}
+.totais span{display:block;font-size:17px;font-weight:700;margin-top:4px}
+.totais span:empty{display:none}
+.conta.previsto{border-style:dashed;background:var(--soft)}
 .limpar{background:transparent;color:var(--blueink);text-decoration:underline;min-height:44px;padding:6px 0;font-size:18px}
 </style>
 <script>try{if(localStorage.getItem("minhas-contas-senha"))document.documentElement.classList.add("trancado")}catch(e){}</script>
@@ -153,12 +156,12 @@ html.trancado body>*:not(#tranca){display:none!important}
     <button type="button" class="limpar" id="limparBusca" hidden>Limpar a busca e voltar ao mês</button>
     <div class="filtro" role="group" aria-label="Mostrar">
       <button type="button" data-f="tudo" aria-pressed="true">Tudo</button>
-      <button type="button" data-f="pagar" aria-pressed="false">Pagos</button>
-      <button type="button" data-f="receber" aria-pressed="false">Recebidos</button>
+      <button type="button" data-f="pagar" aria-pressed="false">A pagar</button>
+      <button type="button" data-f="receber" aria-pressed="false">A receber</button>
     </div>
     <div class="totais">
-      <div class="tp"><small>Total pago</small><b id="cPago">R$ 0,00</b></div>
-      <div class="tr"><small>Total recebido</small><b id="cRec">R$ 0,00</b></div>
+      <div class="tp" id="cxPagar"><small>Já pago</small><b id="cPago">R$ 0,00</b><span id="cFaltaPagar"></span></div>
+      <div class="tr" id="cxReceber"><small>Já recebido</small><b id="cRec">R$ 0,00</b><span id="cFaltaRec"></span></div>
     </div>
   </div>
 
@@ -244,7 +247,7 @@ const somaMes = (iso, n) => { const [y,m,d] = iso.split('-').map(Number); const 
 const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const semana = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
 const meses = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-const dataLonga = iso => { const d = parse(iso); return d.getDate()+' de '+meses[d.getMonth()]; };
+const dataLonga = iso => { const d = parse(iso); return d.getDate()+' de '+meses[d.getMonth()]+(d.getFullYear() !== new Date().getFullYear() ? ' de '+d.getFullYear() : ''); };
 
 let contas = [];
 let aba = 'pagar';
@@ -317,22 +320,50 @@ let mesC = hojeISO().slice(0,7), filtro = 'tudo';
 const norm = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const nomeMes = ym => { const [y,m] = ym.split('-').map(Number); const n = meses[m-1]; return n[0].toUpperCase() + n.slice(1) + ' de ' + y; };
 const quandoFeito = c => c.feitoEm || c.venc;
+const mesesEntre = (a, b) => { const [ay,am] = a.split('-').map(Number), [by,bm] = b.split('-').map(Number); return (by*12+bm) - (ay*12+am); };
+const dataDe = c => c.feito ? (c.feitoEm || c.venc) : c.venc;
+const mesmaConta = (a, b) => a.tipo === b.tipo && norm(a.nome) === norm(b.nome);
+function cartaoPrev(c){
+  return '<div class="conta previsto"><div class="topo"><span class="nome">'+esc(c.nome)+'</span><span class="valor">'+moeda.format(c.valor/100)+'</span></div>'+
+    '<div class="quando">'+esc((c.tipo === 'pagar' ? 'Deve vencer em ' : 'Deve chegar em ') + dataLonga(c.venc))+'<br>Previsão: repete todo mês</div></div>';
+}
 function consulta(todos){
   const termo = norm($('busca').value.trim());
-  let f = todos.filter(c => c.feito);
-  if (filtro !== 'tudo') f = f.filter(c => c.tipo === filtro);
-  f = termo ? f.filter(c => norm(c.nome).includes(termo)) : f.filter(c => quandoFeito(c).startsWith(mesC));
-  f.sort((a,b) => quandoFeito(b).localeCompare(quandoFeito(a)));
+  const base = filtro === 'tudo' ? todos : todos.filter(c => c.tipo === filtro);
+  let f;
+  if (termo) f = base.filter(c => norm(c.nome).includes(termo));
+  else {
+    f = base.filter(c => dataDe(c).startsWith(mesC));
+    // contas mensais ainda não anotadas neste mês: mostra a previsão
+    for (const c of base) {
+      if (!c.mensal || c.feito || c.venc.slice(0,7) >= mesC) continue;
+      if (f.some(o => mesmaConta(o, c))) continue;
+      f.push({...c, id:'prev-'+c.id, venc:somaMes(c.venc, mesesEntre(c.venc.slice(0,7), mesC)), previsto:true});
+    }
+  }
   $('mesNav').hidden = !!termo; $('limparBusca').hidden = !termo;
   $('mesNome').textContent = nomeMes(mesC);
-  $('mesProx').disabled = mesC >= hojeISO().slice(0,7);
-  const soma = t => f.filter(c => c.tipo === t).reduce((s,c) => s + c.valor, 0);
-  $('cPago').textContent = moeda.format(soma('pagar')/100);
-  $('cRec').textContent = moeda.format(soma('receber')/100);
-  if (!f.length) return '<div class="vazio">' + (termo ? 'Nada encontrado com esse nome.' : 'Nada pago ou recebido em ' + esc(nomeMes(mesC).toLowerCase()) + '.') + '</div>';
-  if (!termo) return '<div class="grupo">' + f.length + (f.length === 1 ? ' conta' : ' contas') + ' em ' + esc(nomeMes(mesC).toLowerCase()) + '</div>' + f.map(cartao).join('');
+  $('mesProx').disabled = mesesEntre(hojeISO().slice(0,7), mesC) >= 36;
+  const soma = (t, feito) => f.filter(c => c.tipo === t && !!c.feito === feito).reduce((s,c) => s + c.valor, 0);
+  $('cPago').textContent = moeda.format(soma('pagar', true)/100);
+  $('cRec').textContent = moeda.format(soma('receber', true)/100);
+  const fp = soma('pagar', false), fr = soma('receber', false);
+  $('cFaltaPagar').textContent = fp ? 'Falta pagar: ' + moeda.format(fp/100) : '';
+  $('cFaltaRec').textContent = fr ? 'Falta receber: ' + moeda.format(fr/100) : '';
+  $('cxPagar').hidden = filtro === 'receber'; $('cxReceber').hidden = filtro === 'pagar';
+  const umCartao = c => c.previsto ? cartaoPrev(c) : cartao(c);
+  if (!f.length) return '<div class="vazio">' + (termo ? 'Nada encontrado com esse nome.' : 'Nenhuma conta em ' + esc(nomeMes(mesC).toLowerCase()) + '.') + '</div>';
+  if (!termo) {
+    const abertas = f.filter(c => !c.feito).sort((a,b) => a.venc.localeCompare(b.venc));
+    const feitas = f.filter(c => c.feito).sort((a,b) => dataDe(b).localeCompare(dataDe(a)));
+    const tA = {tudo:'Falta pagar ou receber', pagar:'Falta pagar', receber:'Falta receber'}[filtro];
+    const tF = {tudo:'Já pagas ou recebidas', pagar:'Já pagas', receber:'Já recebidas'}[filtro];
+    return (abertas.length ? '<div class="grupo">' + tA + '</div>' + abertas.map(umCartao).join('') : '') +
+           (feitas.length ? '<div class="grupo">' + tF + '</div>' + feitas.map(umCartao).join('') : '');
+  }
+  f.sort((a,b) => dataDe(b).localeCompare(dataDe(a)));
   let html = '', ult = '';
-  for (const c of f) { const ym = quandoFeito(c).slice(0,7); if (ym !== ult) { html += '<div class="grupo">' + esc(nomeMes(ym)) + '</div>'; ult = ym; } html += cartao(c); }
+  for (const c of f) { const ym = dataDe(c).slice(0,7); if (ym !== ult) { html += '<div class="grupo">' + esc(nomeMes(ym)) + '</div>'; ult = ym; } html += umCartao(c); }
   return '<div class="grupo">' + f.length + (f.length === 1 ? ' encontrada' : ' encontradas') + '</div>' + html;
 }
 $('mesAnt').addEventListener('click', () => { mesC = somaMes(mesC + '-01', -1).slice(0,7); desenhar(); });
