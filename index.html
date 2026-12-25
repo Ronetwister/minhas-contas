@@ -120,6 +120,35 @@ html.trancado body>*:not(#tranca){display:none!important}
 .totais span:empty{display:none}
 .conta.previsto{border-style:dashed;background:var(--soft)}
 .limpar{background:transparent;color:var(--blueink);text-decoration:underline;min-height:44px;padding:6px 0;font-size:18px}
+#abrirRel{width:100%;margin-top:14px}
+#relatorio{position:fixed;inset:0;z-index:40;background:var(--soft);overflow:auto;padding:calc(12px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom))}
+.relbar{max-width:760px;margin:0 auto 14px;display:grid;gap:10px}
+.relbar .filtro{margin-top:0}
+.relbar .mesnav{margin-top:0}
+.relbar .botoes2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
+.folha{max-width:760px;margin:0 auto;background:#fff;color:#000;border-radius:10px;padding:22px 18px;box-shadow:0 2px 14px rgba(0,0,0,.12);font-size:15px;line-height:1.4}
+.folha h1{font-size:24px;margin:0;font-family:"Space Grotesk",Inter,sans-serif}
+.folha .gerado{color:#444;font-size:13px;margin:4px 0 14px}
+.folha h3{font-size:18px;margin:18px 0 6px;border-bottom:2px solid #000;padding-bottom:4px}
+.folha table{width:100%;border-collapse:collapse}
+.folha th,.folha td{text-align:left;padding:6px 4px;border-bottom:1px solid #ccc;vertical-align:top}
+.folha th{font-size:13px;color:#333}
+.folha td.v,.folha th.v{text-align:right;white-space:nowrap}
+.folha .nada{color:#555;font-style:italic;margin:6px 0}
+.folha .tot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;margin-top:8px;font-size:15px}
+.folha .tot div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted #999;padding:3px 0}
+.folha .tot b{white-space:nowrap}
+@media screen and (max-width:520px){.folha .tot{grid-template-columns:minmax(0,1fr)}.folha{padding:18px 12px}.folha th,.folha td{padding:6px 3px}}
+@media print{
+  @page{margin:14mm}
+  html,body{background:#fff!important;color:#000!important}
+  html.trancado #tranca{display:none!important}
+  body>*:not(#relatorio){display:none!important}
+  #relatorio{display:block!important;position:static;padding:0;background:#fff;overflow:visible}
+  .relbar{display:none!important}
+  .folha{box-shadow:none;border-radius:0;padding:0;max-width:none;font-size:12pt}
+  .folha tr{break-inside:avoid}
+}
 </style>
 <script>try{if(localStorage.getItem("minhas-contas-senha"))document.documentElement.classList.add("trancado")}catch(e){}</script>
 </head>
@@ -163,6 +192,7 @@ html.trancado body>*:not(#tranca){display:none!important}
       <div class="tp" id="cxPagar"><small>Já pago</small><b id="cPago">R$ 0,00</b><span id="cFaltaPagar"></span></div>
       <div class="tr" id="cxReceber"><small>Já recebido</small><b id="cRec">R$ 0,00</b><span id="cFaltaRec"></span></div>
     </div>
+    <button type="button" class="salvar" id="abrirRel">Relatório para imprimir</button>
   </div>
 
   <div id="exemplo" class="aviso" hidden>Estas contas são só exemplos, para mostrar como fica. Quando você anotar a primeira conta de verdade, elas somem.</div>
@@ -229,6 +259,25 @@ html.trancado body>*:not(#tranca){display:none!important}
   <button type="button" class="voltar" id="tCancelar">Voltar sem mudar</button>
   <button type="button" class="link" id="tEsqueci">Esqueci a senha</button>
   <p id="tAjuda" hidden>Se esqueceu a senha, peça ajuda: apague o ícone do aplicativo, instale de novo pelo Safari e toque em "Recuperar uma cópia" com a última cópia de segurança.</p>
+</div>
+
+<div id="relatorio" hidden>
+  <div class="relbar">
+    <div class="filtro" role="group" aria-label="Período do relatório">
+      <button type="button" data-per="mes" aria-pressed="true">Do mês</button>
+      <button type="button" data-per="semana" aria-pressed="false">Da semana</button>
+    </div>
+    <div class="mesnav">
+      <button type="button" id="relAnt" aria-label="Período anterior">‹</button>
+      <b id="relNome"></b>
+      <button type="button" id="relProx" aria-label="Próximo período">›</button>
+    </div>
+    <div class="botoes2">
+      <button type="button" class="salvar" id="imprimir">Imprimir</button>
+      <button type="button" class="voltar" id="fecharRel">Voltar</button>
+    </div>
+  </div>
+  <div class="folha" id="folha"></div>
 </div>
 
 <div id="toast" role="status"><span id="toastMsg"></span><button type="button" id="desfazer">Desfazer</button></div>
@@ -376,6 +425,85 @@ document.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', (
   document.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b));
   desenhar();
 }));
+
+/* ---------- relatório para imprimir ---------- */
+let per = 'mes', relMes = mesC, relSem = '';
+const isoDe = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const maisDias = (iso, n) => { const d = parse(iso); d.setDate(d.getDate() + n); return isoDe(d); };
+const inicioSemana = iso => maisDias(iso, -((parse(iso).getDay() + 6) % 7));
+const curta = iso => { const [y,m,d] = iso.split('-'); return d + '/' + m + (Number(y) !== new Date().getFullYear() ? '/' + y : ''); };
+function nomeSemana(ini){
+  const fim = maisDias(ini, 6), a = parse(ini), b = parse(fim);
+  const ano = b.getFullYear() !== new Date().getFullYear() ? ' de ' + b.getFullYear() : '';
+  if (a.getMonth() === b.getMonth()) return a.getDate() + ' a ' + b.getDate() + ' de ' + meses[b.getMonth()] + ano;
+  return a.getDate() + ' de ' + meses[a.getMonth()] + ' a ' + b.getDate() + ' de ' + meses[b.getMonth()] + ano;
+}
+function periodo(){
+  if (per === 'mes') { const ini = relMes + '-01'; return {ini, fim: maisDias(somaMes(ini, 1), -1), nome: nomeMes(relMes)}; }
+  return {ini: relSem, fim: maisDias(relSem, 6), nome: 'Semana de ' + nomeSemana(relSem)};
+}
+function itensPeriodo(ini, fim){
+  const todos = contas;
+  const dentro = d => d >= ini && d <= fim;
+  const reais = todos.filter(c => dentro(dataDe(c)));
+  const prev = [];
+  for (const c of todos) {
+    if (!c.mensal || c.feito) continue;
+    for (let k = 1; k <= 48; k++) {
+      const d = somaMes(c.venc, k); if (d > fim) break;
+      if (!dentro(d)) continue;
+      const ym = d.slice(0,7);
+      if (todos.some(o => mesmaConta(o, c) && dataDe(o).startsWith(ym))) continue;
+      prev.push({...c, id:'prev-'+c.id+'-'+k, venc:d, previsto:true});
+    }
+  }
+  return reais.concat(prev);
+}
+function situacao(c){
+  if (c.previsto) return 'Previsão';
+  if (c.feito) return (c.tipo === 'pagar' ? 'Paga em ' : 'Recebido em ') + curta(c.feitoEm || c.venc);
+  return dias(c.venc) < 0 ? (c.tipo === 'pagar' ? 'Atrasada' : 'Atrasado') : 'Em aberto';
+}
+function tabela(l){
+  if (!l.length) return '<p class="nada">Nada neste período.</p>';
+  l.sort((a,b) => dataDe(a).localeCompare(dataDe(b)) || a.nome.localeCompare(b.nome));
+  return '<table><thead><tr><th>Data</th><th>Conta</th><th class="v">Valor</th><th>Situação</th></tr></thead><tbody>' +
+    l.map(c => '<tr><td>' + esc(curta(dataDe(c))) + '</td><td>' + esc(c.nome) + '</td><td class="v">' + moeda.format(c.valor/100) + '</td><td>' + esc(situacao(c)) + '</td></tr>').join('') +
+    '</tbody></table>';
+}
+function desenharRel(){
+  const p = periodo(), l = itensPeriodo(p.ini, p.fim);
+  $('relNome').textContent = per === 'mes' ? p.nome : nomeSemana(relSem);
+  const pg = l.filter(c => c.tipo === 'pagar'), rc = l.filter(c => c.tipo === 'receber');
+  const soma = (x, f) => moeda.format(x.filter(f).reduce((s,c) => s + c.valor, 0)/100);
+  const agora = new Date();
+  $('folha').innerHTML =
+    '<h1>Minhas contas: ' + esc(p.nome.charAt(0).toLowerCase() + p.nome.slice(1)) + '</h1>' +
+    '<p class="gerado">De ' + esc(curta(p.ini)) + ' a ' + esc(curta(p.fim)) + ' · feito em ' + esc(curta(hojeISO())) + ' às ' + pad(agora.getHours()) + ':' + pad(agora.getMinutes()) + '</p>' +
+    '<div class="tot">' +
+      '<div><span>Já pago</span><b>' + soma(pg, c => c.feito) + '</b></div>' +
+      '<div><span>Falta pagar</span><b>' + soma(pg, c => !c.feito) + '</b></div>' +
+      '<div><span>Já recebido</span><b>' + soma(rc, c => c.feito) + '</b></div>' +
+      '<div><span>Falta receber</span><b>' + soma(rc, c => !c.feito) + '</b></div>' +
+    '</div>' +
+    '<h3>Contas a pagar</h3>' + tabela(pg) +
+    '<h3>Dinheiro a receber</h3>' + tabela(rc);
+}
+$('abrirRel').addEventListener('click', () => {
+  relMes = mesC;
+  relSem = inicioSemana(mesC === hojeISO().slice(0,7) ? hojeISO() : mesC + '-01');
+  $('relatorio').hidden = false; document.body.style.overflow = 'hidden';
+  desenharRel();
+});
+$('fecharRel').addEventListener('click', () => { $('relatorio').hidden = true; document.body.style.overflow = ''; });
+document.querySelectorAll('[data-per]').forEach(b => b.addEventListener('click', () => {
+  per = b.dataset.per;
+  document.querySelectorAll('[data-per]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  desenharRel();
+}));
+$('relAnt').addEventListener('click', () => { if (per === 'mes') relMes = somaMes(relMes + '-01', -1).slice(0,7); else relSem = maisDias(relSem, -7); desenharRel(); });
+$('relProx').addEventListener('click', () => { if (per === 'mes') relMes = somaMes(relMes + '-01', 1).slice(0,7); else relSem = maisDias(relSem, 7); desenharRel(); });
+$('imprimir').addEventListener('click', () => { try { window.print(); } catch(e) { aviso('Este aparelho não deixou imprimir.'); } });
 
 /* ---------- abas ---------- */
 document.querySelectorAll('[data-aba]').forEach(b => b.addEventListener('click', () => {
