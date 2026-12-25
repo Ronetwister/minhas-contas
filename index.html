@@ -76,6 +76,12 @@ input[type=text],input[type=date],input[inputmode]{width:100%;font-size:22px;pad
 #toast.on{display:flex}
 #toast button{background:#ffb400;color:#000;min-height:50px;flex:none}
 .rodape{font-size:15px;color:var(--mut);text-align:center;margin-top:28px}
+.copia{margin-top:36px;border-top:2px solid var(--line);padding-top:22px}
+.copia h2{font-size:24px}
+.copia p{font-size:18px;color:var(--mut);margin:6px 0 14px}
+.copia p.lembra{color:var(--red);font-weight:700}
+.copia .botoes{margin-top:0}
+#confRec form p{font-size:20px;margin:0 0 8px}
 @media(max-width:380px){header h1{font-size:30px}.resumo b{font-size:22px}.novos button{font-size:19px}}
 @media(prefers-reduced-motion:no-preference){button{transition:transform .08s}button:active{transform:scale(.97)}}
 </style>
@@ -104,6 +110,15 @@ input[type=text],input[type=date],input[inputmode]{width:100%;font-size:22px;pad
 
   <div id="exemplo" class="aviso" hidden>Estas contas são só exemplos, para mostrar como fica. Quando você anotar a primeira conta de verdade, elas somem.</div>
   <div id="lista"></div>
+  <section class="copia">
+    <h2>Cópia de segurança</h2>
+    <p id="ultCopia">Envie uma cópia das contas pelo WhatsApp, para não perder nada se o celular quebrar.</p>
+    <div class="botoes">
+      <button class="salvar" type="button" id="enviarCopia">Enviar cópia de segurança</button>
+      <button class="voltar" type="button" id="recuperar">Recuperar uma cópia</button>
+    </div>
+    <input type="file" id="arquivo" accept=".json,application/json,text/plain" hidden>
+  </section>
   <p class="rodape" id="ondeSalva">As contas ficam guardadas neste aparelho.</p>
 </main>
 
@@ -122,6 +137,18 @@ input[type=text],input[type=date],input[inputmode]{width:100%;font-size:22px;pad
       <button class="salvar" type="submit">Guardar</button>
       <button class="voltar" type="button" id="cancelar">Voltar sem mudar</button>
       <button class="apagar" type="button" id="apagar" hidden>Apagar esta conta</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confRec">
+  <form method="dialog" id="formRec">
+    <h2>Recuperar cópia?</h2>
+    <p id="textoRec"></p>
+    <p>As contas que estão no aplicativo agora serão trocadas pelas da cópia.</p>
+    <div class="botoes">
+      <button class="salvar" type="button" id="simRec">Sim, recuperar</button>
+      <button class="voltar" type="button" id="naoRec">Não, voltar</button>
     </div>
   </form>
 </dialog>
@@ -207,6 +234,7 @@ function desenhar(){
     if (!a.length) html = '<div class="vazio">'+(aba==='pagar' ? 'Nenhuma conta para pagar. Que bom!' : 'Nada para receber anotado.')+'</div>';
   }
   $('lista').innerHTML = html;
+  mostrarCopia();
 }
 
 /* ---------- abas ---------- */
@@ -294,6 +322,65 @@ function aviso(msg, fn){
   clearTimeout(tmr); tmr = setTimeout(() => $('toast').classList.remove('on'), fn ? 9000 : 2500);
 }
 $('desfazer').addEventListener('click', () => { if (desf) desf(); desf = null; $('toast').classList.remove('on'); });
+
+/* ---------- cópia de segurança ---------- */
+const KCOPIA = 'minhas-contas-ultima-copia';
+function mostrarCopia(){
+  let ult = null; try { ult = localStorage.getItem(KCOPIA); } catch(e){}
+  const p = $('ultCopia');
+  const velha = !ult || dias(ult) < -30;
+  p.classList.toggle('lembra', contas.length > 0 && velha);
+  if (!ult) p.textContent = contas.length ? 'Você ainda não enviou nenhuma cópia. Envie uma pelo WhatsApp para não perder nada se o celular quebrar.' : 'Envie uma cópia das contas pelo WhatsApp, para não perder nada se o celular quebrar.';
+  else p.textContent = 'Última cópia enviada em ' + dataLonga(ult) + (velha ? '. Já faz mais de um mês: envie outra.' : '.');
+}
+function copiaFeita(){ try { localStorage.setItem(KCOPIA, hojeISO()); } catch(e){} mostrarCopia(); }
+function baixar(arq){
+  const u = URL.createObjectURL(arq), a = document.createElement('a');
+  a.href = u; a.download = arq.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 5000);
+  copiaFeita(); aviso('Cópia salva no aparelho.');
+}
+$('enviarCopia').addEventListener('click', async () => {
+  if (!contas.length) { aviso('Ainda não há contas para copiar.'); return; }
+  const dados = {app:'minhas-contas', versao:1, feitaEm:hojeISO(), contas};
+  const arq = new File([JSON.stringify(dados, null, 1)], 'minhas-contas-' + hojeISO() + '.json', {type:'application/json'});
+  if (navigator.canShare && navigator.canShare({files:[arq]})) {
+    try { await navigator.share({files:[arq], title:'Cópia das minhas contas'}); copiaFeita(); aviso('Cópia enviada!'); }
+    catch(e){ if (e.name !== 'AbortError') baixar(arq); }
+  } else baixar(arq);
+});
+
+let copiaLida = null;
+$('recuperar').addEventListener('click', () => { $('arquivo').value = ''; $('arquivo').click(); });
+$('arquivo').addEventListener('change', async () => {
+  const f = $('arquivo').files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    const l = Array.isArray(d) ? d : d.contas;
+    const boas = (l || []).filter(c => c && typeof c.id === 'string' && (c.tipo === 'pagar' || c.tipo === 'receber') && typeof c.nome === 'string' && Number.isFinite(c.valor) && /^\d{4}-\d\d-\d\d$/.test(c.venc))
+      .map(c => ({id:c.id, tipo:c.tipo, nome:c.nome.slice(0,120), valor:Math.round(c.valor), venc:c.venc, mensal:!!c.mensal, feito:!!c.feito, ...(c.feitoEm && /^\d{4}-\d\d-\d\d$/.test(c.feitoEm) ? {feitoEm:c.feitoEm} : {}), criado:c.criado || Date.now()}));
+    if (!boas.length) throw new Error('vazio');
+    copiaLida = boas;
+    const quando = d.feitaEm && /^\d{4}-\d\d-\d\d$/.test(d.feitaEm) ? ' feita em ' + dataLonga(d.feitaEm) : '';
+    $('textoRec').textContent = 'Esta cópia' + quando + ' tem ' + boas.length + (boas.length === 1 ? ' conta.' : ' contas.');
+    $('confRec').showModal();
+  } catch(e) { aviso('Este arquivo não é uma cópia das contas.'); }
+});
+$('naoRec').addEventListener('click', () => { copiaLida = null; $('confRec').close(); });
+function trocarTudo(novas){
+  const antes = contas;
+  if (db && base) antes.filter(c => !novas.some(n => n.id === c.id)).forEach(c => db.doc(base + '/' + c.id).delete().catch(()=>{}));
+  contas = novas;
+  salvarLocal();
+  if (db && base) novas.forEach(c => db.doc(base + '/' + c.id).set(c).catch(()=>{}));
+  desenhar(); mostrarCopia();
+  return antes;
+}
+$('simRec').addEventListener('click', () => {
+  $('confRec').close(); if (!copiaLida) return;
+  const antes = trocarTudo(copiaLida); copiaLida = null;
+  aviso('Cópia recuperada!', () => trocarTudo(antes));
+});
 
 /* ---------- início ---------- */
 const d = new Date();
