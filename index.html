@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Minhas contas">
+<meta name="theme-color" content="#1240e0">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Minhas contas</title>
+<meta name="claude:search" content="Aplicativo simples de contas a pagar e a receber, feito para celular, com letras grandes e poucos botões. A pessoa anota cada conta com nome, valor e dia de vencimento e toca em Já paguei ou Já recebi. Mostra no topo quanto falta pagar e receber no mês, avisa contas atrasadas e repete contas mensais. Parecido com uma agenda financeira ou controle de despesas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0b0f,#f2f4fa);--soft:light-dark(#eef2ff,#161c33);
+--line:light-dark(#c9d2ee,#2a3357);--mut:light-dark(#3d4560,#b7bfd8);
+--blue:#1240e0;--blueink:light-dark(#1240e0,#8ea8ff);
+--red:light-dark(#c4161c,#ff6b6b);--redbg:light-dark(#fde8e8,#3a1418);
+--green:light-dark(#0a7a3d,#4ade80);--greenbg:light-dark(#e3f6ea,#0f2a1b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.45 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:16px;min-height:56px;padding:12px 18px;font-weight:700}
+button:focus-visible,input:focus-visible{outline:4px solid #ffb400;outline-offset:2px}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.1}
+header{background:var(--blue);color:#fff;padding:calc(18px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 22px max(18px,env(safe-area-inset-left))}
+header h1{font-size:34px}
+header .hoje{font-size:18px;opacity:.9;margin-top:4px;text-transform:none}
+.resumo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:18px}
+.resumo div{background:#fff;color:#0b0b0f;border-radius:16px;padding:12px 14px}
+.resumo small{display:block;font-size:16px;font-weight:600;color:#3d4560}
+.resumo b{display:block;font-size:26px;font-family:"Space Grotesk",sans-serif;line-height:1.15;overflow-wrap:anywhere}
+.resumo .pg b{color:#c4161c}.resumo .rc b{color:#0a7a3d}
+main{max-width:720px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left)) calc(40px + env(safe-area-inset-bottom))}
+.novos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.novos button{font-size:21px;min-height:72px;color:#fff;line-height:1.2}
+.bPagar{background:#c4161c}.bReceber{background:#0a7a3d}
+.abas{display:flex;gap:8px;margin:24px 0 8px;flex-wrap:wrap}
+.abas button{flex:1 1 0;background:var(--soft);color:var(--ink);font-size:18px;min-height:52px;padding:8px 6px;border:2px solid var(--line)}
+.abas button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.aviso{background:var(--soft);border-radius:16px;padding:14px 16px;margin:14px 0;font-size:18px}
+.aviso button{background:var(--blue);color:#fff;min-height:48px;margin-top:8px}
+.grupo{font-size:18px;font-weight:700;color:var(--mut);margin:22px 4px 8px}
+.conta{border:2px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:12px;background:var(--bg)}
+.conta.atraso{border-color:var(--red);background:var(--redbg)}
+.conta .topo{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.conta .nome{font-size:22px;font-weight:700;overflow-wrap:anywhere}
+.conta .valor{font-size:24px;font-weight:700;font-family:"Space Grotesk",sans-serif;white-space:nowrap}
+.conta .quando{font-size:18px;color:var(--mut);margin:2px 0 10px}
+.conta.atraso .quando{color:var(--red);font-weight:700}
+.conta .acoes{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
+.feito{background:var(--blue);color:#fff;font-size:20px}
+.mudar{background:var(--soft);color:var(--ink);border:2px solid var(--line);font-size:18px}
+.conta.ok{opacity:.85}.conta.ok .quando{color:var(--green);font-weight:600}
+.vazio{text-align:center;color:var(--mut);padding:28px 10px;font-size:19px}
+dialog{border:0;border-radius:22px;padding:0;width:min(560px,calc(100vw - 20px));background:var(--bg);color:var(--ink);max-height:calc(100dvh - 20px)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+form{padding:22px 20px 20px}
+form h2{font-size:28px;margin-bottom:14px}
+label{display:block;font-weight:700;font-size:19px;margin:14px 0 6px}
+input[type=text],input[type=date],input[inputmode]{width:100%;font-size:22px;padding:12px 14px;min-height:58px;border:2px solid var(--line);border-radius:14px;background:var(--soft)}
+.dica{font-size:16px;color:var(--mut);margin-top:4px}
+.marca{display:flex;align-items:center;gap:14px;margin-top:18px;font-weight:600;font-size:19px}
+.marca input{width:32px;height:32px;accent-color:var(--blue);flex:none}
+.erro{color:var(--red);font-weight:700;min-height:1.4em;margin-top:10px;font-size:18px}
+.botoes{display:grid;gap:10px;margin-top:10px}
+.salvar{background:var(--blue);color:#fff;font-size:22px;min-height:64px}
+.voltar{background:var(--soft);color:var(--ink);border:2px solid var(--line)}
+.apagar{background:transparent;color:var(--red);border:2px solid var(--red)}
+.apagar.certeza{background:var(--red);color:#fff}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));width:min(560px,calc(100vw - 24px));background:var(--ink);color:var(--bg);border-radius:18px;padding:14px 16px;display:none;align-items:center;gap:12px;justify-content:space-between;font-size:19px;font-weight:600;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+#toast.on{display:flex}
+#toast button{background:#ffb400;color:#000;min-height:50px;flex:none}
+.rodape{font-size:15px;color:var(--mut);text-align:center;margin-top:28px}
+@media(max-width:380px){header h1{font-size:30px}.resumo b{font-size:22px}.novos button{font-size:19px}}
+@media(prefers-reduced-motion:no-preference){button{transition:transform .08s}button:active{transform:scale(.97)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Minhas contas</h1>
+  <div class="hoje" id="hoje"></div>
+  <div class="resumo">
+    <div class="pg"><small>Falta pagar</small><b id="totPagar">R$ 0,00</b></div>
+    <div class="rc"><small>Falta receber</small><b id="totReceber">R$ 0,00</b></div>
+  </div>
+</header>
+
+<main>
+  <div class="novos">
+    <button class="bPagar" id="novoPagar" type="button">+ Conta para pagar</button>
+    <button class="bReceber" id="novoReceber" type="button">+ Dinheiro para receber</button>
+  </div>
+
+  <div class="abas" role="tablist">
+    <button role="tab" id="abaPagar" data-aba="pagar" aria-selected="true" type="button">A pagar</button>
+    <button role="tab" id="abaReceber" data-aba="receber" aria-selected="false" type="button">A receber</button>
+    <button role="tab" id="abaFeito" data-aba="feito" aria-selected="false" type="button">Já feito</button>
+  </div>
+
+  <div id="exemplo" class="aviso" hidden>Estas contas são só exemplos, para mostrar como fica. Quando você anotar a primeira conta de verdade, elas somem.</div>
+  <div id="lista"></div>
+  <p class="rodape" id="ondeSalva">As contas ficam guardadas neste aparelho.</p>
+</main>
+
+<dialog id="janela">
+  <form id="form" novalidate>
+    <h2 id="tituloJanela">Conta para pagar</h2>
+    <label for="fNome" id="lNome">O que é?</label>
+    <input type="text" id="fNome" autocomplete="off" placeholder="Ex.: Conta de luz">
+    <label for="fValor">Quanto? (R$)</label>
+    <input type="text" id="fValor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 150,00">
+    <label for="fData" id="lData">Vence em que dia?</label>
+    <input type="date" id="fData">
+    <label class="marca"><input type="checkbox" id="fMensal"> <span>Repete todo mês</span></label>
+    <div class="erro" id="erro" role="alert"></div>
+    <div class="botoes">
+      <button class="salvar" type="submit">Guardar</button>
+      <button class="voltar" type="button" id="cancelar">Voltar sem mudar</button>
+      <button class="apagar" type="button" id="apagar" hidden>Apagar esta conta</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status"><span id="toastMsg"></span><button type="button" id="desfazer">Desfazer</button></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'minhas-contas-v1';
+const moeda = new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'});
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const hojeISO = () => { const d = new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+const parse = iso => { const [y,m,d] = iso.split('-').map(Number); return new Date(y, m-1, d); };
+const dias = iso => Math.round((parse(iso) - parse(hojeISO())) / 864e5);
+const somaMes = (iso, n) => { const [y,m,d] = iso.split('-').map(Number); const ult = new Date(y, m-1+n+1, 0).getDate(); const dt = new Date(y, m-1+n, Math.min(d, ult)); return dt.getFullYear()+'-'+pad(dt.getMonth()+1)+'-'+pad(dt.getDate()); };
+const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const semana = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+const meses = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const dataLonga = iso => { const d = parse(iso); return d.getDate()+' de '+meses[d.getMonth()]; };
+
+let contas = [];
+let aba = 'pagar';
+let editando = null;
+let tipoNovo = 'pagar';
+let db = null, base = null;
+
+/* ---------- exemplos (só aparecem com a lista vazia; nunca são salvos) ---------- */
+const exemplos = () => { const h = hojeISO(); return [
+  {id:'ex1', tipo:'pagar', nome:'Conta de luz', valor:18740, venc:somaMes(h,0).slice(0,8)+pad(Math.min(28,parse(h).getDate()+3)), mensal:true, feito:false, ex:true},
+  {id:'ex2', tipo:'pagar', nome:'Farmácia', valor:9590, venc:somaMes(h,0).slice(0,8)+pad(Math.max(1,parse(h).getDate()-2)), mensal:false, feito:false, ex:true},
+  {id:'ex3', tipo:'pagar', nome:'Plano de saúde', valor:64300, venc:somaMes(h,1).slice(0,8)+'10', mensal:true, feito:false, ex:true},
+  {id:'ex4', tipo:'receber', nome:'Aposentadoria', valor:282400, venc:somaMes(h,1).slice(0,8)+'05', mensal:true, feito:false, ex:true},
+  {id:'ex5', tipo:'receber', nome:'Aluguel da casa', valor:120000, venc:somaMes(h,0).slice(0,8)+pad(Math.min(28,parse(h).getDate()+6)), mensal:true, feito:false, ex:true}
+];};
+const lista = () => contas.length ? contas : exemplos();
+
+/* ---------- guardar ---------- */
+function salvarLocal(){ try { localStorage.setItem(KEY, JSON.stringify(contas)); } catch(e){} }
+function lerLocal(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){ return []; } }
+function gravar(c){ salvarLocal(); if (db && base) db.doc(base + '/' + c.id).set(c).catch(()=>{}); }
+function remover(c){ salvarLocal(); if (db && base) db.doc(base + '/' + c.id).delete().catch(()=>{}); }
+
+/* ---------- desenhar ---------- */
+function quando(c){
+  if (c.feito) return (c.tipo === 'pagar' ? 'Paga' : 'Recebido') + ' em ' + dataLonga(c.feitoEm || c.venc);
+  const n = dias(c.venc);
+  const verbo = c.tipo === 'pagar' ? 'Vence' : 'Chega';
+  if (n < 0) return (c.tipo === 'pagar' ? 'Atrasada há ' : 'Atrasado há ') + (-n) + (n === -1 ? ' dia' : ' dias') + ' (' + dataLonga(c.venc) + ')';
+  if (n === 0) return verbo + ' hoje';
+  if (n === 1) return verbo + ' amanhã';
+  if (n < 7) return verbo + ' ' + semana[parse(c.venc).getDay()] + ', ' + dataLonga(c.venc);
+  return verbo + ' em ' + dataLonga(c.venc);
+}
+function cartao(c){
+  const atraso = !c.feito && dias(c.venc) < 0;
+  const btn = c.feito ? '' : '<button class="feito" type="button" data-feito="'+esc(c.id)+'">'+(c.tipo==='pagar'?'Já paguei':'Já recebi')+'</button>';
+  return '<div class="conta'+(atraso?' atraso':'')+(c.feito?' ok':'')+'">'+
+    '<div class="topo"><span class="nome">'+esc(c.nome)+'</span><span class="valor">'+moeda.format(c.valor/100)+'</span></div>'+
+    '<div class="quando">'+esc(quando(c))+(c.mensal && !c.feito ? ' · todo mês' : '')+'</div>'+
+    '<div class="acoes" style="'+(c.feito?'grid-template-columns:1fr':'')+'">'+btn+
+    '<button class="mudar" type="button" data-mudar="'+esc(c.id)+'">'+(c.feito?'Mudar ou apagar':'Mudar')+'</button></div></div>';
+}
+function desenhar(){
+  const todos = lista();
+  $('exemplo').hidden = contas.length > 0;
+  const abertas = t => todos.filter(c => !c.feito && c.tipo === t);
+  const fimMes = (()=>{ const d = new Date(); return new Date(d.getFullYear(), d.getMonth()+1, 0); })();
+  const ateFimMes = c => parse(c.venc) <= fimMes;
+  $('totPagar').textContent = moeda.format(abertas('pagar').filter(ateFimMes).reduce((s,c)=>s+c.valor,0)/100);
+  $('totReceber').textContent = moeda.format(abertas('receber').filter(ateFimMes).reduce((s,c)=>s+c.valor,0)/100);
+
+  let html = '';
+  if (aba === 'feito'){
+    const f = todos.filter(c => c.feito).sort((a,b)=> (b.feitoEm||b.venc).localeCompare(a.feitoEm||a.venc)).slice(0,60);
+    html = f.length ? '<div class="grupo">Últimas contas resolvidas</div>' + f.map(cartao).join('') : '<div class="vazio">Nada marcado como feito ainda.</div>';
+  } else {
+    const a = abertas(aba).sort((x,y)=> x.venc.localeCompare(y.venc));
+    const atras = a.filter(c => dias(c.venc) < 0), mes = a.filter(c => dias(c.venc) >= 0 && ateFimMes(c)), depois = a.filter(c => !ateFimMes(c) && dias(c.venc) >= 0);
+    const g = (t, l) => l.length ? '<div class="grupo">'+t+'</div>' + l.map(cartao).join('') : '';
+    html = g(aba==='pagar'?'Atrasadas':'Atrasados', atras) + g('Até o fim deste mês', mes) + g('Mais para frente', depois);
+    if (!a.length) html = '<div class="vazio">'+(aba==='pagar' ? 'Nenhuma conta para pagar. Que bom!' : 'Nada para receber anotado.')+'</div>';
+  }
+  $('lista').innerHTML = html;
+}
+
+/* ---------- abas ---------- */
+document.querySelectorAll('[data-aba]').forEach(b => b.addEventListener('click', () => {
+  aba = b.dataset.aba;
+  document.querySelectorAll('[data-aba]').forEach(x => x.setAttribute('aria-selected', x === b));
+  desenhar();
+}));
+
+/* ---------- janela de editar ---------- */
+function abrir(c, tipo){
+  editando = c; tipoNovo = c ? c.tipo : tipo;
+  const pagar = tipoNovo === 'pagar';
+  $('tituloJanela').textContent = c ? 'Mudar conta' : (pagar ? 'Conta para pagar' : 'Dinheiro para receber');
+  $('lNome').textContent = pagar ? 'O que é?' : 'De quem ou do quê?';
+  $('fNome').placeholder = pagar ? 'Ex.: Conta de luz' : 'Ex.: Aposentadoria';
+  $('lData').textContent = pagar ? 'Vence em que dia?' : 'Chega em que dia?';
+  $('fNome').value = c ? c.nome : '';
+  $('fValor').value = c ? (c.valor/100).toFixed(2).replace('.', ',') : '';
+  $('fData').value = c ? c.venc : hojeISO();
+  $('fMensal').checked = c ? !!c.mensal : false;
+  $('erro').textContent = '';
+  $('apagar').hidden = !c; $('apagar').classList.remove('certeza'); $('apagar').textContent = 'Apagar esta conta';
+  $('janela').showModal();
+  if (!c) setTimeout(() => $('fNome').focus(), 50);
+}
+$('novoPagar').addEventListener('click', () => abrir(null, 'pagar'));
+$('novoReceber').addEventListener('click', () => abrir(null, 'receber'));
+$('cancelar').addEventListener('click', () => $('janela').close());
+
+function lerValor(t){
+  t = String(t).replace(/[R$\s]/g,'');
+  if (t.includes(',')) t = t.replace(/\./g,'').replace(',', '.');
+  const n = Number(t);
+  return isFinite(n) && n > 0 ? Math.round(n*100) : null;
+}
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const nome = $('fNome').value.trim(), valor = lerValor($('fValor').value), venc = $('fData').value;
+  if (!nome) { $('erro').textContent = 'Escreva o nome da conta.'; $('fNome').focus(); return; }
+  if (valor === null) { $('erro').textContent = 'Escreva o valor, por exemplo 150,00.'; $('fValor').focus(); return; }
+  if (!venc) { $('erro').textContent = 'Escolha o dia.'; return; }
+  let c;
+  if (editando && !editando.ex) { c = editando; Object.assign(c, {nome, valor, venc, mensal:$('fMensal').checked}); }
+  else { c = {id:novoId(), tipo:tipoNovo, nome, valor, venc, mensal:$('fMensal').checked, feito:false, criado:Date.now()}; contas.push(c); }
+  gravar(c);
+  $('janela').close();
+  aba = c.feito ? 'feito' : c.tipo;
+  document.querySelectorAll('[data-aba]').forEach(x => x.setAttribute('aria-selected', x.dataset.aba === aba));
+  desenhar();
+  aviso('Guardado!');
+});
+$('apagar').addEventListener('click', () => {
+  const b = $('apagar');
+  if (!b.classList.contains('certeza')) { b.classList.add('certeza'); b.textContent = 'Toque de novo para apagar'; return; }
+  const c = editando; $('janela').close();
+  if (c.ex) return;
+  const i = contas.indexOf(c); contas.splice(i, 1); remover(c); desenhar();
+  aviso('Conta apagada.', () => { contas.splice(i, 0, c); gravar(c); desenhar(); });
+});
+
+/* ---------- já paguei / já recebi ---------- */
+$('lista').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const id = t.dataset.feito || t.dataset.mudar;
+  const c = lista().find(x => x.id === id); if (!c) return;
+  if (t.dataset.mudar) return abrir(c);
+  if (c.ex) { aviso('Isto é só um exemplo.'); return; }
+  c.feito = true; c.feitoEm = hojeISO(); gravar(c);
+  let prox = null;
+  if (c.mensal) { prox = {id:novoId(), tipo:c.tipo, nome:c.nome, valor:c.valor, venc:somaMes(c.venc,1), mensal:true, feito:false, criado:Date.now()}; contas.push(prox); gravar(prox); }
+  desenhar();
+  aviso((c.tipo==='pagar' ? 'Marcada como paga.' : 'Marcado como recebido.') + (prox ? ' A do mês que vem já está anotada.' : ''), () => {
+    c.feito = false; delete c.feitoEm; gravar(c);
+    if (prox) { contas.splice(contas.indexOf(prox), 1); remover(prox); }
+    desenhar();
+  });
+});
+
+/* ---------- aviso com desfazer ---------- */
+let tmr = null, desf = null;
+function aviso(msg, fn){
+  $('toastMsg').textContent = msg; desf = fn || null;
+  $('desfazer').hidden = !fn; $('toast').classList.add('on');
+  clearTimeout(tmr); tmr = setTimeout(() => $('toast').classList.remove('on'), fn ? 9000 : 2500);
+}
+$('desfazer').addEventListener('click', () => { if (desf) desf(); desf = null; $('toast').classList.remove('on'); });
+
+/* ---------- início ---------- */
+const d = new Date();
+$('hoje').textContent = 'Hoje é ' + semana[d.getDay()] + ', ' + d.getDate() + ' de ' + meses[d.getMonth()];
+contas = lerLocal();
+desenhar();
+
+/* Guardar na conta Claude, quando aberto pelo claude.ai (funciona em qualquer aparelho) */
+(async () => {
+  try {
+    if (!window.claude?.use) return;
+    const [dbx, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+    if (!dbx || !user) return;
+    const uid = await user.id(); if (!uid) return;
+    db = dbx; base = 'data/users/' + uid;
+    let primeira = true;
+    db.collection(base).onSnapshot(snap => {
+      if (snap.metadata?.fromCache) { if (!snap.docs.length) return; }
+      const remotas = snap.docs.map(s => ({...s.data()}));
+      if (primeira && !snap.metadata?.fromCache) {
+        primeira = false;
+        const faltam = contas.filter(l => !remotas.some(r => r.id === l.id));
+        faltam.forEach(c => db.doc(base + '/' + c.id).set(c).catch(()=>{}));
+        contas = remotas.concat(faltam);
+      } else contas = remotas;
+      salvarLocal(); desenhar();
+      $('ondeSalva').textContent = 'As contas ficam guardadas na sua conta e aparecem em qualquer aparelho.';
+    }, () => {});
+  } catch (e) {}
+})();
+
+/* Atualiza "hoje" ao voltar para o app no dia seguinte */
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { const n = new Date(); $('hoje').textContent = 'Hoje é ' + semana[n.getDay()] + ', ' + n.getDate() + ' de ' + meses[n.getMonth()]; desenhar(); } });
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
