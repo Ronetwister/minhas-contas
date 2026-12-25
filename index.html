@@ -22,6 +22,7 @@
 --green:light-dark(#0a7a3d,#4ade80);--greenbg:light-dark(#e3f6ea,#0f2a1b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.45 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:16px;min-height:56px;padding:12px 18px;font-weight:700}
@@ -33,7 +34,7 @@ header .hoje{font-size:18px;opacity:.9;margin-top:4px;text-transform:none}
 .resumo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:18px}
 .resumo div{background:#fff;color:#0b0b0f;border-radius:16px;padding:12px 14px}
 .resumo small{display:block;font-size:16px;font-weight:600;color:#3d4560}
-.resumo b{display:block;font-size:26px;font-family:"Space Grotesk",sans-serif;line-height:1.15;overflow-wrap:anywhere}
+.resumo b{display:block;font-size:clamp(17px,5.8vw,26px);font-family:"Space Grotesk",sans-serif;line-height:1.15;white-space:nowrap}
 .resumo .pg b{color:#c4161c}.resumo .rc b{color:#0a7a3d}
 main{max-width:720px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left)) calc(40px + env(safe-area-inset-bottom))}
 .novos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
@@ -62,7 +63,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 form{padding:22px 20px 20px}
 form h2{font-size:28px;margin-bottom:14px}
 label{display:block;font-weight:700;font-size:19px;margin:14px 0 6px}
-input[type=text],input[type=date],input[inputmode]{width:100%;font-size:22px;padding:12px 14px;min-height:58px;border:2px solid var(--line);border-radius:14px;background:var(--soft)}
+input[type=text],input[type=search],input[type=date],input[inputmode]{width:100%;font-size:22px;padding:12px 14px;min-height:58px;border:2px solid var(--line);border-radius:14px;background:var(--soft)}
 .dica{font-size:16px;color:var(--mut);margin-top:4px}
 .marca{display:flex;align-items:center;gap:14px;margin-top:18px;font-weight:600;font-size:19px}
 .marca input{width:32px;height:32px;accent-color:var(--blue);flex:none}
@@ -82,7 +83,7 @@ input[type=text],input[type=date],input[inputmode]{width:100%;font-size:22px;pad
 .copia p.lembra{color:var(--red);font-weight:700}
 .copia .botoes{margin-top:0}
 #confRec form p{font-size:20px;margin:0 0 8px}
-@media(max-width:380px){header h1{font-size:30px}.resumo b{font-size:22px}.novos button{font-size:19px}}
+@media(max-width:380px){header h1{font-size:30px}.novos button{font-size:19px}}
 @media(prefers-reduced-motion:no-preference){button{transition:transform .08s}button:active{transform:scale(.97)}}
 #tranca{display:none;position:fixed;inset:0;z-index:50;background:var(--blue);color:#fff;flex-direction:column;align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));overflow:auto;text-align:center}
 html.trancado #tranca{display:flex}
@@ -101,6 +102,21 @@ html.trancado body>*:not(#tranca){display:none!important}
 #tranca .voltar{margin-top:18px;min-width:220px}
 #tranca .link{background:transparent;color:#fff;text-decoration:underline;font-weight:600;font-size:18px;margin-top:10px}
 #tAjuda{font-size:18px;background:rgba(255,255,255,.14);border-radius:14px;padding:12px 14px;max-width:24em;margin-top:6px}
+#consulta{margin:6px 0 4px}
+.mesnav{display:flex;align-items:center;gap:10px;margin-top:10px}
+.mesnav button{background:var(--soft);color:var(--ink);border:2px solid var(--line);font-size:30px;width:60px;min-height:60px;padding:0;flex:none}
+.mesnav button:disabled{opacity:.35}
+.mesnav b{flex:1;text-align:center;font-size:clamp(18px,5.4vw,23px);font-family:"Space Grotesk",Inter,sans-serif}
+#consulta label{margin-top:14px}
+.filtro{display:flex;gap:8px;margin-top:12px}
+.filtro button{flex:1 1 0;background:var(--soft);color:var(--ink);border:2px solid var(--line);font-size:18px;min-height:52px;padding:6px}
+.filtro button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.totais{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:14px}
+.totais div{background:var(--soft);border-radius:16px;padding:12px 14px}
+.totais small{display:block;font-size:17px;font-weight:600;color:var(--mut)}
+.totais b{display:block;font-size:clamp(17px,5.4vw,24px);font-family:"Space Grotesk",sans-serif;white-space:nowrap}
+.totais .tp b{color:var(--red)}.totais .tr b{color:var(--green)}
+.limpar{background:transparent;color:var(--blueink);text-decoration:underline;min-height:44px;padding:6px 0;font-size:18px}
 </style>
 <script>try{if(localStorage.getItem("minhas-contas-senha"))document.documentElement.classList.add("trancado")}catch(e){}</script>
 </head>
@@ -123,7 +139,27 @@ html.trancado body>*:not(#tranca){display:none!important}
   <div class="abas" role="tablist">
     <button role="tab" id="abaPagar" data-aba="pagar" aria-selected="true" type="button">A pagar</button>
     <button role="tab" id="abaReceber" data-aba="receber" aria-selected="false" type="button">A receber</button>
-    <button role="tab" id="abaFeito" data-aba="feito" aria-selected="false" type="button">Já feito</button>
+    <button role="tab" id="abaFeito" data-aba="feito" aria-selected="false" type="button">Consultar</button>
+  </div>
+
+  <div id="consulta" hidden>
+    <div class="mesnav" id="mesNav">
+      <button type="button" id="mesAnt" aria-label="Mês anterior">‹</button>
+      <b id="mesNome"></b>
+      <button type="button" id="mesProx" aria-label="Próximo mês">›</button>
+    </div>
+    <label for="busca">Buscar pelo nome</label>
+    <input type="search" id="busca" placeholder="Ex.: luz" autocomplete="off" enterkeyhint="search">
+    <button type="button" class="limpar" id="limparBusca" hidden>Limpar a busca e voltar ao mês</button>
+    <div class="filtro" role="group" aria-label="Mostrar">
+      <button type="button" data-f="tudo" aria-pressed="true">Tudo</button>
+      <button type="button" data-f="pagar" aria-pressed="false">Pagos</button>
+      <button type="button" data-f="receber" aria-pressed="false">Recebidos</button>
+    </div>
+    <div class="totais">
+      <div class="tp"><small>Total pago</small><b id="cPago">R$ 0,00</b></div>
+      <div class="tr"><small>Total recebido</small><b id="cRec">R$ 0,00</b></div>
+    </div>
   </div>
 
   <div id="exemplo" class="aviso" hidden>Estas contas são só exemplos, para mostrar como fica. Quando você anotar a primeira conta de verdade, elas somem.</div>
@@ -262,9 +298,9 @@ function desenhar(){
   $('totReceber').textContent = moeda.format(abertas('receber').filter(ateFimMes).reduce((s,c)=>s+c.valor,0)/100);
 
   let html = '';
+  $('consulta').hidden = aba !== 'feito';
   if (aba === 'feito'){
-    const f = todos.filter(c => c.feito).sort((a,b)=> (b.feitoEm||b.venc).localeCompare(a.feitoEm||a.venc)).slice(0,60);
-    html = f.length ? '<div class="grupo">Últimas contas resolvidas</div>' + f.map(cartao).join('') : '<div class="vazio">Nada marcado como feito ainda.</div>';
+    html = consulta(todos);
   } else {
     const a = abertas(aba).sort((x,y)=> x.venc.localeCompare(y.venc));
     const atras = a.filter(c => dias(c.venc) < 0), mes = a.filter(c => dias(c.venc) >= 0 && ateFimMes(c)), depois = a.filter(c => !ateFimMes(c) && dias(c.venc) >= 0);
@@ -275,6 +311,40 @@ function desenhar(){
   $('lista').innerHTML = html;
   mostrarCopia();
 }
+
+/* ---------- consultar pagamentos ---------- */
+let mesC = hojeISO().slice(0,7), filtro = 'tudo';
+const norm = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const nomeMes = ym => { const [y,m] = ym.split('-').map(Number); const n = meses[m-1]; return n[0].toUpperCase() + n.slice(1) + ' de ' + y; };
+const quandoFeito = c => c.feitoEm || c.venc;
+function consulta(todos){
+  const termo = norm($('busca').value.trim());
+  let f = todos.filter(c => c.feito);
+  if (filtro !== 'tudo') f = f.filter(c => c.tipo === filtro);
+  f = termo ? f.filter(c => norm(c.nome).includes(termo)) : f.filter(c => quandoFeito(c).startsWith(mesC));
+  f.sort((a,b) => quandoFeito(b).localeCompare(quandoFeito(a)));
+  $('mesNav').hidden = !!termo; $('limparBusca').hidden = !termo;
+  $('mesNome').textContent = nomeMes(mesC);
+  $('mesProx').disabled = mesC >= hojeISO().slice(0,7);
+  const soma = t => f.filter(c => c.tipo === t).reduce((s,c) => s + c.valor, 0);
+  $('cPago').textContent = moeda.format(soma('pagar')/100);
+  $('cRec').textContent = moeda.format(soma('receber')/100);
+  if (!f.length) return '<div class="vazio">' + (termo ? 'Nada encontrado com esse nome.' : 'Nada pago ou recebido em ' + esc(nomeMes(mesC).toLowerCase()) + '.') + '</div>';
+  if (!termo) return '<div class="grupo">' + f.length + (f.length === 1 ? ' conta' : ' contas') + ' em ' + esc(nomeMes(mesC).toLowerCase()) + '</div>' + f.map(cartao).join('');
+  let html = '', ult = '';
+  for (const c of f) { const ym = quandoFeito(c).slice(0,7); if (ym !== ult) { html += '<div class="grupo">' + esc(nomeMes(ym)) + '</div>'; ult = ym; } html += cartao(c); }
+  return '<div class="grupo">' + f.length + (f.length === 1 ? ' encontrada' : ' encontradas') + '</div>' + html;
+}
+$('mesAnt').addEventListener('click', () => { mesC = somaMes(mesC + '-01', -1).slice(0,7); desenhar(); });
+$('mesProx').addEventListener('click', () => { mesC = somaMes(mesC + '-01', 1).slice(0,7); desenhar(); });
+$('busca').addEventListener('input', desenhar);
+$('busca').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+$('limparBusca').addEventListener('click', () => { $('busca').value = ''; desenhar(); });
+document.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => {
+  filtro = b.dataset.f;
+  document.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  desenhar();
+}));
 
 /* ---------- abas ---------- */
 document.querySelectorAll('[data-aba]').forEach(b => b.addEventListener('click', () => {
