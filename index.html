@@ -84,7 +84,25 @@ input[type=text],input[type=date],input[inputmode]{width:100%;font-size:22px;pad
 #confRec form p{font-size:20px;margin:0 0 8px}
 @media(max-width:380px){header h1{font-size:30px}.resumo b{font-size:22px}.novos button{font-size:19px}}
 @media(prefers-reduced-motion:no-preference){button{transition:transform .08s}button:active{transform:scale(.97)}}
+#tranca{display:none;position:fixed;inset:0;z-index:50;background:var(--blue);color:#fff;flex-direction:column;align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));overflow:auto;text-align:center}
+html.trancado #tranca{display:flex}
+html.trancado body>*:not(#tranca){display:none!important}
+#tranca h2{font-size:30px}
+#tranca .sub{font-size:19px;margin:8px 0 0;opacity:.92;max-width:22em}
+.pontos{display:flex;gap:18px;margin:22px 0 6px}
+.pontos span{width:24px;height:24px;border-radius:50%;border:3px solid #fff}
+.pontos span.on{background:#fff}
+#tErro{color:#fff;background:#c4161c;border-radius:12px;padding:0 12px;font-size:18px;font-weight:700;min-height:0;margin:8px 0}
+#tErro:empty{display:none}
+.teclado{display:grid;grid-template-columns:repeat(3,minmax(0,92px));gap:14px;margin-top:14px}
+.teclado button{background:#fff;color:#0b0b0f;font-size:34px;min-height:80px;border-radius:50%;aspect-ratio:1;padding:0;font-family:"Space Grotesk",Inter,sans-serif}
+.teclado button.ap{font-size:18px;background:transparent;color:#fff;border-radius:16px;font-family:Inter,sans-serif}
+.teclado .vazio{visibility:hidden}
+#tranca .voltar{margin-top:18px;min-width:220px}
+#tranca .link{background:transparent;color:#fff;text-decoration:underline;font-weight:600;font-size:18px;margin-top:10px}
+#tAjuda{font-size:18px;background:rgba(255,255,255,.14);border-radius:14px;padding:12px 14px;max-width:24em;margin-top:6px}
 </style>
+<script>try{if(localStorage.getItem("minhas-contas-senha"))document.documentElement.classList.add("trancado")}catch(e){}</script>
 </head>
 <body>
 <header>
@@ -119,6 +137,11 @@ input[type=text],input[type=date],input[inputmode]{width:100%;font-size:22px;pad
     </div>
     <input type="file" id="arquivo" accept=".json,application/json,text/plain" hidden>
   </section>
+  <section class="copia" id="secSenha" hidden>
+    <h2>Senha para abrir</h2>
+    <p id="txtSenha"></p>
+    <div class="botoes" id="botSenha"></div>
+  </section>
   <p class="rodape" id="ondeSalva">As contas ficam guardadas neste aparelho.</p>
 </main>
 
@@ -152,6 +175,22 @@ input[type=text],input[type=date],input[inputmode]{width:100%;font-size:22px;pad
     </div>
   </form>
 </dialog>
+
+<div id="tranca" role="dialog" aria-modal="true" aria-labelledby="tTitulo">
+  <h2 id="tTitulo">Digite sua senha</h2>
+  <p class="sub" id="tSub"></p>
+  <div class="pontos" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+  <div id="tErro" role="alert"></div>
+  <div class="teclado" id="teclado">
+    <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+    <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+    <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+    <button type="button" class="vazio" tabindex="-1" aria-hidden="true"></button><button type="button" data-k="0">0</button><button type="button" class="ap" data-k="x" aria-label="Apagar">Apagar</button>
+  </div>
+  <button type="button" class="voltar" id="tCancelar">Voltar sem mudar</button>
+  <button type="button" class="link" id="tEsqueci">Esqueci a senha</button>
+  <p id="tAjuda" hidden>Se esqueceu a senha, peça ajuda: apague o ícone do aplicativo, instale de novo pelo Safari e toque em "Recuperar uma cópia" com a última cópia de segurança.</p>
+</div>
 
 <div id="toast" role="status"><span id="toastMsg"></span><button type="button" id="desfazer">Desfazer</button></div>
 
@@ -411,6 +450,91 @@ desenhar();
     }, () => {});
   } catch (e) {}
 })();
+
+/* ---------- senha ---------- */
+const KSENHA = 'minhas-contas-senha';
+const temCripto = !!(window.crypto && crypto.subtle);
+const lerSenha = () => { try { return JSON.parse(localStorage.getItem(KSENHA)); } catch(e) { return null; } };
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('');
+const resumo = async (pin, sal) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sal + ':' + pin)));
+const KESPERA = 'minhas-contas-espera';
+let modo = null, digitado = '', primeira = '', erros = 0, saiuEm = 0, ocupado = false;
+let esperaAte = (() => { try { const v = JSON.parse(localStorage.getItem(KESPERA)) || {}; erros = v.erros | 0; return Number(v.ate) || 0; } catch(e) { return 0; } })();
+const guardarEspera = () => { try { localStorage.setItem(KESPERA, JSON.stringify({erros, ate: esperaAte})); } catch(e){} };
+const textos = {
+  abrir: ['Digite sua senha', 'Para ver suas contas.'],
+  criar: ['Crie uma senha de 4 números', 'Escolha números fáceis de lembrar e anote num papel guardado.'],
+  repetir: ['Digite a mesma senha de novo', 'Para conferir.'],
+  tirar: ['Digite a senha atual', 'Para tirar a senha.'],
+  mudar: ['Digite a senha atual', 'Para poder mudar a senha.'],
+  nova: ['Crie a senha nova', 'Escolha números fáceis de lembrar e anote num papel guardado.']
+};
+function pontos(){ document.querySelectorAll('.pontos span').forEach((p, i) => p.classList.toggle('on', i < digitado.length)); }
+function titulo(t, keepErro){ $('tTitulo').textContent = textos[t][0]; $('tSub').textContent = textos[t][1]; if (!keepErro) $('tErro').textContent = ''; }
+function abrirTranca(m){
+  modo = m; digitado = ''; primeira = '';
+  titulo(m);
+  $('tCancelar').hidden = m === 'abrir';
+  $('tEsqueci').hidden = m !== 'abrir';
+  $('tAjuda').hidden = true;
+  document.documentElement.classList.add('trancado');
+  if ($('janela').open) $('janela').close();
+  if ($('confRec').open) $('confRec').close();
+  pontos();
+}
+function fecharTranca(){ modo = null; digitado = ''; primeira = ''; document.documentElement.classList.remove('trancado'); }
+function mostrarSenha(){
+  $('secSenha').hidden = !temCripto; if (!temCripto) return;
+  const tem = !!lerSenha();
+  $('txtSenha').textContent = tem ? 'O aplicativo pede a senha sempre que é aberto.' : 'Coloque uma senha para que outras pessoas não vejam suas contas se pegarem o celular.';
+  $('botSenha').innerHTML = tem
+    ? '<button class="voltar" type="button" data-senha="mudar">Mudar a senha</button><button class="apagar" type="button" data-senha="tirar">Tirar a senha</button>'
+    : '<button class="salvar" type="button" data-senha="criar">Criar senha de 4 números</button>';
+}
+$('botSenha').addEventListener('click', e => { const b = e.target.closest('[data-senha]'); if (b) abrirTranca(b.dataset.senha); });
+$('tCancelar').addEventListener('click', fecharTranca);
+$('tEsqueci').addEventListener('click', () => { $('tAjuda').hidden = !$('tAjuda').hidden; });
+function tecla(k){
+  if (!modo || ocupado) return;
+  if (Date.now() < esperaAte) { $('tErro').textContent = 'Espere ' + Math.ceil((esperaAte - Date.now())/1000) + ' segundos.'; return; }
+  if (k === 'x') { digitado = digitado.slice(0, -1); pontos(); return; }
+  if (digitado.length >= 4) return;
+  digitado += k; pontos();
+  if (digitado.length === 4) { ocupado = true; setTimeout(() => completo().finally(() => { ocupado = false; }), 180); }
+}
+$('teclado').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) tecla(b.dataset.k); });
+addEventListener('keydown', e => { if (!modo) return; if (/^\d$/.test(e.key)) tecla(e.key); else if (e.key === 'Backspace') tecla('x'); });
+async function completo(){
+  const pin = digitado; digitado = ''; pontos();
+  if (modo === 'criar' || modo === 'nova') {
+    if (!primeira) { primeira = pin; titulo('repetir'); return; }
+    if (pin !== primeira) { primeira = ''; titulo(modo); $('tErro').textContent = 'As duas senhas ficaram diferentes. Comece de novo.'; return; }
+    const sal = hex(crypto.getRandomValues(new Uint8Array(16)));
+    try { localStorage.setItem(KSENHA, JSON.stringify({sal, hash: await resumo(pin, sal)})); }
+    catch(e) { fecharTranca(); aviso('Não foi possível guardar a senha.'); return; }
+    fecharTranca(); mostrarSenha(); aviso('Senha guardada! Anote num papel e guarde bem.');
+    return;
+  }
+  const s = lerSenha();
+  if (!s) { fecharTranca(); mostrarSenha(); return; }
+  if (await resumo(pin, s.sal) !== s.hash) {
+    erros++;
+    if (erros >= 5) { erros = 0; esperaAte = Date.now() + 30000; $('tErro').textContent = 'Senha errada muitas vezes. Espere 30 segundos.'; }
+    else $('tErro').textContent = 'Senha errada. Tente de novo.';
+    guardarEspera();
+    return;
+  }
+  erros = 0; esperaAte = 0; guardarEspera();
+  if (modo === 'abrir') { fecharTranca(); desenhar(); }
+  else if (modo === 'tirar') { try { localStorage.removeItem(KSENHA); } catch(e){} fecharTranca(); mostrarSenha(); aviso('Senha tirada.'); }
+  else if (modo === 'mudar') { modo = 'nova'; primeira = ''; titulo('nova'); }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { saiuEm = Date.now(); return; }
+  if (lerSenha() && modo !== 'abrir' && saiuEm && Date.now() - saiuEm > 60000) abrirTranca('abrir');
+});
+mostrarSenha();
+if (temCripto && lerSenha()) abrirTranca('abrir'); else document.documentElement.classList.remove('trancado');
 
 /* Atualiza "hoje" ao voltar para o app no dia seguinte */
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { const n = new Date(); $('hoje').textContent = 'Hoje é ' + semana[n.getDay()] + ', ' + n.getDate() + ' de ' + meses[n.getMonth()]; desenhar(); } });
